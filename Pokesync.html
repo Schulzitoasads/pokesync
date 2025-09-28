@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>PokéSync Real</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f8f9fa;
+    }
+    header {
+      background: #3b4cca;
+      color: white;
+      padding: 1rem;
+      text-align: center;
+    }
+    nav {
+      display: flex;
+      justify-content: center;
+      background: #2a367c;
+    }
+    nav button {
+      background: none;
+      border: none;
+      color: white;
+      padding: 1rem;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    nav button:hover {
+      background: #1c2653;
+    }
+    section {
+      padding: 2rem;
+    }
+    .pokemon-card {
+      margin-top: 1rem;
+      text-align: center;
+    }
+    .pokemon-card img {
+      width: 96px;
+      height: 96px;
+    }
+    .team {
+      margin: 0.5rem 0;
+    }
+    textarea {
+      width: 100%;
+      margin-top: 1rem;
+      padding: 0.5rem;
+    }
+    button.action {
+      background: #3b4cca;
+      color: white;
+      border: none;
+      padding: 0.5rem 1rem;
+      margin-top: 0.5rem;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>PokéSync Real</h1>
+      <p>Con datos reales desde PokéAPI</p>
+    </header>
+
+    <nav>
+      <button v-for="tab in tabs" :key="tab" @click="section = tab">
+        {{ labels[tab] }}
+      </button>
+    </nav>
+
+    <!-- Ruleta -->
+    <section v-if="section==='roulette'">
+      <h2>🎰 Ruleta Pokémon</h2>
+      <button class="action" @click="spinRoulette">Girar Ruleta</button>
+      <div v-if="rouletteResult" class="pokemon-card">
+        <img :src="rouletteResult.sprite" :alt="rouletteResult.name" />
+        <div>{{ capitalize(rouletteResult.name) }}</div>
+      </div>
+    </section>
+
+    <!-- Equipos -->
+    <section v-if="section==='teams'">
+      <h2>👥 Equipos</h2>
+      <div v-for="(t,i) in teams" :key="i" class="team">
+        <strong>{{ capitalize(t.user) }}</strong>:
+        {{ t.team.map(capitalize).join(", ") }}
+      </div>
+      <input v-model="playerName" placeholder="Nombre" />
+      <input v-model="teamInput" placeholder="Pokémon separados por coma" />
+      <button class="action" @click="addTeam">Agregar</button>
+    </section>
+
+    <!-- Historial -->
+    <section v-if="section==='history'">
+      <h2>📜 Historial</h2>
+      <ul>
+        <li v-for="(p,i) in [...history].reverse()" :key="i">
+          <img :src="p.sprite" :alt="p.name" width="48" height="48" />
+          {{ capitalize(p.name) }}
+        </li>
+      </ul>
+    </section>
+
+    <!-- Personalizar -->
+    <section v-if="section==='custom'">
+      <h2>🛠️ Personalizar</h2>
+      <textarea v-model="custom" rows="5"></textarea>
+      <div>Guardado: {{ custom }}</div>
+    </section>
+  </div>
+
+  <script>
+    const { createApp, ref } = Vue;
+
+    createApp({
+      setup() {
+        const pokeApiBase = "https://pokeapi.co/api/v2/pokemon/";
+        const section = ref("roulette");
+        const rouletteResult = ref(null);
+        const history = ref([]);
+        const teams = ref([
+          { user: "Ash", team: ["pikachu", "charizard", "bulbasaur"] },
+          { user: "Misty", team: ["staryu", "psyduck", "togepi"] },
+        ]);
+        const playerName = ref("");
+        const teamInput = ref("");
+        const custom = ref("");
+
+        const tabs = ["roulette", "teams", "history", "custom"];
+        const labels = {
+          roulette: "🎰 Ruleta",
+          teams: "👥 Equipos",
+          history: "📜 Historial",
+          custom: "🛠️ Personalizar",
+        };
+
+        const getRandomPokemon = async () => {
+          const maxId = 898;
+          const randId = Math.floor(Math.random() * maxId) + 1;
+          const resp = await fetch(pokeApiBase + randId);
+          if (!resp.ok) return null;
+          const data = await resp.json();
+          return { name: data.name, sprite: data.sprites.front_default };
+        };
+
+        const spinRoulette = async () => {
+          const p = await getRandomPokemon();
+          if (p) {
+            rouletteResult.value = p;
+            history.value.push(p);
+          }
+        };
+
+        const addTeam = () => {
+          if (!playerName.value || !teamInput.value) return;
+          const pokes = teamInput.value
+            .split(",")
+            .map((p) => p.trim().toLowerCase())
+            .filter((p) => p !== "");
+          teams.value.push({ user: playerName.value, team: pokes });
+          playerName.value = "";
+          teamInput.value = "";
+        };
+
+        const capitalize = (s) =>
+          s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
+
+        return {
+          section,
+          tabs,
+          labels,
+          rouletteResult,
+          history,
+          teams,
+          playerName,
+          teamInput,
+          custom,
+          spinRoulette,
+          addTeam,
+          capitalize,
+        };
+      },
+    }).mount("#app");
+  </script>
+</body>
+</html>
